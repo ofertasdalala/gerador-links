@@ -26,9 +26,26 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
+      - name: Find unificado dir
+        id: find_unificado
+        run: |
+          echo "PWD: $PWD"
+          ls -la
+          if [ -d "unificado" ]; then
+            echo "dir=unificado" >> $GITHUB_OUTPUT
+          elif [ -d "gerador_link/unificado" ]; then
+            echo "dir=gerador_link/unificado" >> $GITHUB_OUTPUT
+          elif [ -d "gerador-links/unificado" ]; then
+            echo "dir=gerador-links/unificado" >> $GITHUB_OUTPUT
+          else
+            echo "unificado directory not found"
+            find . -type d -name "unificado" 2>/dev/null | head -5
+            exit 1
+          fi
+
       - name: Generate config.js
         run: |
-          cat > unificado/config.js <<'EOF'
+          cat > ${{ steps.find_unificado.outputs.dir }}/config.js <<'EOF'
           window.CONFIG = {
               SUPABASE_URL: "${{ secrets.SUPABASE_URL }}",
               AMAZON_TAG: "${{ secrets.AMAZON_TAG }}",
@@ -44,7 +61,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./unificado
+          path: ${{ steps.find_unificado.outputs.dir }}
 
   deploy:
     needs: build
