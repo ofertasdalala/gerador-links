@@ -1,10 +1,8 @@
-name: Deploy to GitHub Pages
+name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main]
-    paths:
-      - 'unificado/**'
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +12,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -23,52 +21,56 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Generate config.js
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          AMAZON_TAG: ${{ secrets.AMAZON_TAG }}
+          ML_TAG: ${{ secrets.ML_TAG }}
+          ML_VITRINE: ${{ secrets.ML_VITRINE }}
+          ML_WORD: ${{ secrets.ML_WORD }}
+          SHOPEE_SUB_ID: ${{ secrets.SHOEPEE_SUB_ID }}
+          SHOPEE_VITRINE: ${{ secrets.SHOPEE_VITRINE }}
+          MAGALU_LOJA: ${{ secrets.MAGALU_LOJA }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          config = {
+              "SUPABASE_URL": os.environ.get("SUPABASE_URL", ""),
+              "AMAZON_TAG": os.environ.get("AMAZON_TAG", ""),
+              "ML_TAG": os.environ.get("ML_TAG", ""),
+              "ML_VITRINE": os.environ.get("ML_VITRINE", ""),
+              "ML_WORD": os.environ.get("ML_WORD", ""),
+              "SHOPEE_SUB_ID": os.environ.get("SHOPEE_SUB_ID", "site"),
+              "SHOPEE_VITRINE": os.environ.get("SHOPEE_VITRINE") or "ofertasdalala26",
+              "MAGALU_LOJA": os.environ.get("MAGALU_LOJA", "ofertalala"),
+          }
+
+          with open("config.js", "w", encoding="utf-8") as file:
+              file.write("window.CONFIG = " + json.dumps(config, indent=2, ensure_ascii=False) + ";\n")
+          PY
+
+      - name: Prepare site
+        run: |
+          mkdir -p _site
+          cp index.html config.js _site/
+          touch _site/.nojekyll
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
-
-      - name: Find unificado dir
-        id: find_unificado
-        run: |
-          echo "PWD: $PWD"
-          ls -la
-          if [ -d "unificado" ]; then
-            echo "dir=unificado" >> $GITHUB_OUTPUT
-          elif [ -d "gerador_link/unificado" ]; then
-            echo "dir=gerador_link/unificado" >> $GITHUB_OUTPUT
-          elif [ -d "gerador-links/unificado" ]; then
-            echo "dir=gerador-links/unificado" >> $GITHUB_OUTPUT
-          else
-            echo "unificado directory not found"
-            find . -type d -name "unificado" 2>/dev/null | head -5
-            exit 1
-          fi
-
-      - name: Generate config.js
-        run: |
-          cat > ${{ steps.find_unificado.outputs.dir }}/config.js <<'EOF'
-          window.CONFIG = {
-              SUPABASE_URL: "${{ secrets.SUPABASE_URL }}",
-              AMAZON_TAG: "${{ secrets.AMAZON_TAG }}",
-              ML_TAG: "${{ secrets.ML_TAG }}",
-              ML_VITRINE: "${{ secrets.ML_VITRINE }}",
-              ML_WORD: "${{ secrets.ML_WORD }}",
-              SHOPEE_SUB_ID: "${{ secrets.SHOPEE_SUB_ID }}",
-              SHOPEE_VITRINE: "${{ secrets.SHOPEE_VITRINE }}",
-              MAGALU_LOJA: "${{ secrets.MAGALU_LOJA }}"
-          };
-          EOF
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ${{ steps.find_unificado.outputs.dir }}
+          path: '_site'
 
   deploy:
-    needs: build
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
